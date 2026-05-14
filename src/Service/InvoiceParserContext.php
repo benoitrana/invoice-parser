@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\Invoice;
 use App\Parser\InvoiceParserInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 class InvoiceParserContext
@@ -15,6 +16,7 @@ class InvoiceParserContext
     public function __construct(
         private readonly iterable $parsers,
         private readonly EntityManagerInterface $em,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -25,16 +27,24 @@ class InvoiceParserContext
         $parser = $this->resolveParser($filePath);
 
         foreach ($parser->parse($filePath) as $index => $invoiceData) {
-            $invoice = new Invoice();
-            $invoice->name = $invoiceData->name;
-            $invoice->amount = $invoiceData->amount;
-            $invoice->currency = $invoiceData->currency;
+            try {
+                $invoice = new Invoice();
+                $invoice->name = $invoiceData->name;
+                $invoice->amount = $invoiceData->amount;
+                $invoice->currency = $invoiceData->currency;
 
-            $this->em->persist($invoice);
+                $this->em->persist($invoice);
 
-            if (($index + 1) % self::BATCH_SIZE === 0) {
-                $this->em->flush();
-                $this->em->clear();
+                if (($index + 1) % self::BATCH_SIZE === 0) {
+                    $this->em->flush();
+                    $this->em->clear();
+                }
+            } catch (\Throwable $e) {
+                $this->logger->error(sprintf(
+                    'Failed to process invoice at line %d: %s',
+                    $index + 1,
+                    $e->getMessage()
+                ));
             }
         }
 
