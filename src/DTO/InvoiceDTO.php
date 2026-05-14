@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Parser;
+namespace App\DTO;
 
-final class InvoiceData
+final class InvoiceDTO
 {
     public function __construct(
         public readonly string $name,
