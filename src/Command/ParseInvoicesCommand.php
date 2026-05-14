@@ -5,11 +5,10 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Service\InvoiceParserContext;
+use App\Service\InvoiceImporter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Logger\ConsoleLogger;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -21,7 +20,7 @@ class ParseInvoicesCommand extends Command
         'data/invoices.csv',
     ];
 
-    public function __construct(private readonly InvoiceParserContext $parserContext)
+    public function __construct(private readonly InvoiceImporter $importer)
     {
         parent::__construct();
     }
@@ -32,7 +31,7 @@ class ParseInvoicesCommand extends Command
 
         foreach (self::FILES as $filePath) {
             $io->info(sprintf('Processing file: %s', $filePath));
-            $this->parserContext->parse($filePath);
+            $this->importer->import($filePath);
             $io->success(sprintf('File %s processed successfully.', $filePath));
         }
 

@@ -8,14 +8,19 @@ use App\DTO\InvoiceDTO;
 
 class CsvInvoiceParser implements InvoiceParserInterface
 {
+    private const CSV_EXTENSION = 'csv';
     public function supports(string $filePath): bool
     {
-        return pathinfo($filePath, PATHINFO_EXTENSION) === 'csv';
+        return pathinfo($filePath, PATHINFO_EXTENSION) === self::CSV_EXTENSION;
     }
 
     public function parse(string $filePath): array
     {
-        $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        try {
+            $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException(sprintf('Cannot parse CSV file "%s": %s', $filePath, $e->getMessage()), previous: $e);
+        }
 
         return array_map(
             function (string $line): InvoiceDTO {

@@ -4,36 +4,32 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Entity\Invoice;
+use App\Factory\InvoiceFactory;
 use App\Parser\InvoiceParserInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-class InvoiceParserContext
+class InvoiceImporter
 {
+    private const BATCH_SIZE = 100;
+
     /** @param iterable<InvoiceParserInterface> $parsers */
     public function __construct(
         private readonly iterable $parsers,
         private readonly EntityManagerInterface $em,
         private readonly LoggerInterface $logger,
+        private readonly InvoiceFactory $factory,
     ) {
     }
 
-    private const BATCH_SIZE = 100;
-
-    public function parse(string $filePath): void
+    public function import(string $filePath): void
     {
         $parser = $this->resolveParser($filePath);
 
         foreach ($parser->parse($filePath) as $index => $invoiceData) {
             try {
-                $invoice = new Invoice();
-                $invoice->name = $invoiceData->name;
-                $invoice->amount = $invoiceData->amount;
-                $invoice->currency = $invoiceData->currency;
-
-                $this->em->persist($invoice);
+                $this->em->persist($this->factory->createFromDTO($invoiceData));
 
                 if (($index + 1) % self::BATCH_SIZE === 0) {
                     $this->em->flush();
@@ -48,8 +44,12 @@ class InvoiceParserContext
             }
         }
 
-        $this->em->flush();
-        $this->em->clear();
+        try {
+            $this->em->flush();
+            $this->em->clear();
+        } catch (\Throwable $e) {
+            $this->logger->error(sprintf('Failed to flush remaining invoices: %s', $e->getMessage()));
+        }
     }
 
     private function resolveParser(string $filePath): InvoiceParserInterface

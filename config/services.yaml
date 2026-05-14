@@ -24,6 +24,6 @@ services:
         resource: '../src/Command'
         tags: ['console.command']
 
-    App\Service\InvoiceParserContext:
+    App\Service\InvoiceImporter:
         arguments:
             $parsers: !tagged_iterator app.invoice_parser
